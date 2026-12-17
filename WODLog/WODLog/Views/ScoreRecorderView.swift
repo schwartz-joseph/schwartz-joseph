@@ -21,7 +21,6 @@ struct ScoreRecorderView: View {
     // Round clock for time scoring: each "Round done" records the time since the last one.
     @State private var roundStart: Date?
     @State private var now = Date()
-    private let tick = Timer.publish(every: 0.2, on: .main, in: .common).autoconnect()
 
     @State private var logWOD: CachedWOD?
     @State private var logOther = false
@@ -108,7 +107,13 @@ struct ScoreRecorderView: View {
                     Button("Add round") { addEntry() }.bold()
                 }
             }
-            .onReceive(tick) { now = $0 }
+            .task {
+                // Refresh the clock while on screen; cancelled automatically when the view goes away.
+                while !Task.isCancelled {
+                    now = Date()
+                    try? await Task.sleep(for: .milliseconds(200))
+                }
+            }
             .onChange(of: metric) { _, m in
                 scoring = m.defaultScoring
                 values.removeAll()
@@ -270,7 +275,6 @@ struct ChipCounterView: View {
     @State private var logWOD: CachedWOD?
     @State private var logOther = false
     @State private var closeAfterLog = false
-    private let tick = Timer.publish(every: 0.2, on: .main, in: .common).autoconnect()
 
     private var elapsed: TimeInterval {
         guard let start else { return 0 }
@@ -353,7 +357,13 @@ struct ChipCounterView: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } }
             }
-            .onReceive(tick) { now = $0 }
+            .task {
+                // Refresh the clock while on screen; cancelled automatically when the view goes away.
+                while !Task.isCancelled {
+                    now = Date()
+                    try? await Task.sleep(for: .milliseconds(200))
+                }
+            }
             .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
             .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
             .sheet(item: $logWOD, onDismiss: closeIfLogged) { w in
