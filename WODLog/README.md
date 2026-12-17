@@ -40,6 +40,7 @@ The watch app installs with the iPhone app (or from the **Watch** app on your iP
 - **Start** with the timer set up from today's WOD, or pick Chip Counter, For Time, AMRAP or EMOM.
 - **Tap anywhere on the big orange area to drop a chip** (+1 round), with a wrist tap. Undo, pause and end are under **⋯**.
 - Wrist taps for the countdown, each EMOM interval and the last 3 seconds. It runs as a workout, so it keeps going with your wrist down and records heart rate and calories to Health.
+- **Score Recorder:** pick what each round is scored in, dial each round in with the Digital Crown (or use the round clock for times), and choose total, average, best or worst as the final score.
 - **Send to iPhone** when you finish. A "From your watch" card appears on the iPhone's WOD tab; tap **Log It** and the score is filled in.
 
 ### Apple Health

@@ -1,38 +1,6 @@
 import SwiftUI
 import UIKit
 
-enum RoundMetric: String, CaseIterable, Identifiable {
-    case reps, time, weight, calories, distance, other
-    var id: String { rawValue }
-
-    var label: String {
-        switch self {
-        case .reps: return "Reps"
-        case .time: return "Time"
-        case .weight: return "Weight"
-        case .calories: return "Calories"
-        case .distance: return "Distance (m)"
-        case .other: return "Other number"
-        }
-    }
-
-    var defaultScoring: RoundScoring { .total }
-}
-
-enum RoundScoring: String, CaseIterable, Identifiable {
-    case total, average, highest, lowest
-    var id: String { rawValue }
-
-    func label(for metric: RoundMetric) -> String {
-        switch self {
-        case .total: return "Total"
-        case .average: return "Average"
-        case .highest: return metric == .time ? "Slowest" : "Highest"
-        case .lowest: return metric == .time ? "Fastest" : "Lowest"
-        }
-    }
-}
-
 /// Records a score for each round, then totals or summarizes them into a final score.
 struct ScoreRecorderView: View {
     let wod: CachedWOD?

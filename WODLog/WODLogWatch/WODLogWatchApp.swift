@@ -61,6 +61,14 @@ struct HomeView: View {
                 }
             }
 
+            Section("Scoring") {
+                NavigationLink {
+                    ScoreRecorderWatchView()
+                } label: {
+                    Label("Score Recorder", systemImage: "list.number")
+                }
+            }
+
             if let wod = session.wod {
                 Section("Today's WOD") {
                     Text(wod.body).font(.footnote)

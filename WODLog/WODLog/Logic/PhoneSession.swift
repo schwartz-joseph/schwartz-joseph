@@ -31,10 +31,11 @@ final class PhoneSession: NSObject, ObservableObject {
         if a.emomMinutes != nil { mode = .emom }
         else if a.scoreType == .roundsReps { mode = .amrap }
         else { mode = .forTime }
-        let message = WatchWOD(title: a.benchmarkName ?? wod.title, body: wod.body, date: wod.date, mode: mode,
+        var message = WatchWOD(title: a.benchmarkName ?? wod.title, body: wod.body, date: wod.date, mode: mode,
                                minutes: a.emomMinutes ?? a.amrapMinutes ?? 10,
                                capMinutes: a.timeCapMinutes ?? 0,
                                intervalSeconds: a.emomIntervalSeconds ?? 60)
+        message.weightUnit = UserDefaults.standard.string(forKey: "weightUnit") ?? "lb"
         guard message != lastSent else { return }
         lastSent = message
         let session = WCSession.default
@@ -85,6 +86,18 @@ extension PhoneSession: WCSessionDelegate {
 extension WatchResult {
     /// What the log form should be pre-filled with.
     var timerResult: TimerResult {
+        if let r = recorder, let metric = RoundMetric(rawValue: r.metric) {
+            switch metric {
+            case .time:
+                return TimerResult(scoreType: .time, seconds: Int(r.finalValue.rounded()), durationSeconds: seconds, notes: r.summary)
+            case .reps:
+                return TimerResult(scoreType: .reps, reps: Int(r.finalValue.rounded()), durationSeconds: seconds, notes: r.summary)
+            case .weight:
+                return TimerResult(scoreType: .load, durationSeconds: seconds, load: r.finalValue, notes: r.summary)
+            case .calories, .distance, .other:
+                return TimerResult(scoreType: .other, durationSeconds: seconds, scoreText: r.finalText, notes: r.summary)
+            }
+        }
         switch mode {
         case .forTime where !capped:
             return TimerResult(scoreType: .time, seconds: seconds, durationSeconds: seconds, healthSaved: healthSaved)
