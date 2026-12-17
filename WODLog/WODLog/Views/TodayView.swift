@@ -142,9 +142,14 @@ private struct WODCard: View {
                 }
 
                 ForEach(logs) { log in
-                    Label("Logged: \(log.scoreDescription(unit)) \(log.isRx ? "Rx" : "Scaled")", systemImage: "checkmark.circle.fill")
-                        .foregroundStyle(.green)
-                        .font(.headline)
+                    HStack {
+                        Label("Logged: \(log.scoreDescription(unit)) \(log.isRx ? "Rx" : "Scaled")", systemImage: "checkmark.circle.fill")
+                            .foregroundStyle(.green)
+                        Spacer()
+                        ShareWorkoutButton(log: log)
+                            .buttonStyle(.bordered)
+                    }
+                    .font(.headline)
                 }
 
                 Button(action: onLog) {

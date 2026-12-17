@@ -61,6 +61,13 @@ struct LogWorkoutView: View {
                     TextField("How did it feel? Weights used, scaling…", text: $notes, axis: .vertical)
                         .lineLimit(3...8)
                 }
+                if let existing {
+                    Section {
+                        ShareWorkoutButton(log: existing)
+                    } footer: {
+                        Text("Shares a picture of this result. Save first if you've made changes.")
+                    }
+                }
             }
             .scrollDismissesKeyboard(.interactively)
             .navigationTitle(existing == nil ? "Log Workout" : "Edit Workout")
