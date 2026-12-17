@@ -1,0 +1,102 @@
+import Foundation
+
+/// Best-guess reading of a WOD's text so the log form can be pre-filled.
+struct WODAnalysis {
+    var benchmarkName: String?
+    var scoreType: ScoreType = .other
+    var liftName: String?
+    var repMax: Int?
+    var repsPerRound: Int?
+}
+
+enum WODAnalyzer {
+    static let knownBenchmarks = [
+        "Amanda", "Angie", "Annie", "Barbara", "Chelsea", "Cindy", "Diane", "Elizabeth", "Eva",
+        "Fran", "Grace", "Helen", "Isabel", "Jackie", "Karen", "Kelly", "Linda", "Lynne", "Mary",
+        "Nancy", "Nicole", "Murph", "DT", "JT", "Michael", "Badger", "Josh", "Jason", "Randy",
+        "Fight Gone Bad", "Filthy Fifty", "The Chief", "Kalsu", "Bradshaw",
+    ]
+
+    /// Canonical lift names. Longer names are matched first, so "Power Clean" wins over "Clean".
+    static let knownLifts = [
+        "Back Squat", "Front Squat", "Overhead Squat", "Deadlift", "Sumo Deadlift",
+        "Clean", "Power Clean", "Squat Clean", "Hang Clean", "Hang Power Clean", "Hang Squat Clean",
+        "Clean and Jerk", "Snatch", "Power Snatch", "Squat Snatch", "Hang Snatch", "Hang Power Snatch",
+        "Strict Press", "Shoulder Press", "Push Press", "Push Jerk", "Split Jerk",
+        "Bench Press", "Thruster", "Weighted Pull-up",
+    ]
+
+    static func analyze(_ text: String) -> WODAnalysis {
+        var a = WODAnalysis()
+        let lower = text.lowercased()
+
+        a.benchmarkName = benchmarkName(in: text)
+        a.liftName = liftName(in: lower)
+        a.repMax = repMax(in: lower)
+
+        if lower.contains("amrap") || lower.contains("as many rounds") || lower.contains("as many reps") {
+            a.scoreType = .roundsReps
+            a.repsPerRound = repsPerRound(in: text)
+        } else if lower.contains("for time") {
+            a.scoreType = .time
+        } else if a.repMax != nil || (a.liftName != nil && (lower.contains("max") || lower.contains("heavy") || lower.contains("build to"))) {
+            a.scoreType = .load
+        } else if lower.contains("max reps") || lower.contains("max effort") {
+            a.scoreType = .reps
+        } else if a.liftName != nil {
+            a.scoreType = .load
+        }
+        return a
+    }
+
+    static func benchmarkName(in text: String) -> String? {
+        // A quoted name on its own, e.g. “Kelly”
+        if let m = Pattern.firstMatch(#"[“"]([^“”"\n]{2,40})[”"]"#, in: text) {
+            let name = m[1].trimmingCharacters(in: .whitespaces)
+            if !name.isEmpty { return name }
+        }
+        // Or a line that is exactly a well-known benchmark name
+        for line in text.components(separatedBy: .newlines) {
+            let t = line.trimmingCharacters(in: .whitespaces.union(.punctuationCharacters))
+            if let hit = knownBenchmarks.first(where: { $0.caseInsensitiveCompare(t) == .orderedSame }) {
+                return hit
+            }
+        }
+        return nil
+    }
+
+    static func liftName(in lower: String) -> String? {
+        let normalized = lower.replacingOccurrences(of: "&", with: "and")
+            .replacingOccurrences(of: "-", with: " ")
+        for lift in knownLifts.sorted(by: { $0.count > $1.count }) {
+            let needle = lift.lowercased().replacingOccurrences(of: "-", with: " ")
+            if Pattern.firstMatch("\\b" + NSRegularExpression.escapedPattern(for: needle) + "(?:e?s)?\\b", in: normalized) != nil {
+                return lift
+            }
+        }
+        return nil
+    }
+
+    static func repMax(in lower: String) -> Int? {
+        if let m = Pattern.firstMatch(#"(\d+)\s*-?\s*rep\s*-?\s*max"#, in: lower) { return Int(m[1]) }
+        if let m = Pattern.firstMatch(#"\b(\d+)\s*rm\b"#, in: lower) { return Int(m[1]) }
+        if let m = Pattern.firstMatch(#"\b(\d+)\s*reps?\s+for\s+load"#, in: lower) { return Int(m[1]) }
+        if lower.contains("heavy single") { return 1 }
+        if lower.contains("heavy double") { return 2 }
+        if lower.contains("heavy triple") { return 3 }
+        return nil
+    }
+
+    /// Sums the leading numbers of movement lines, e.g. "3 hang power cleans" + "6 bar muscle-ups" = 9.
+    static func repsPerRound(in text: String) -> Int? {
+        var total = 0
+        for line in text.components(separatedBy: .newlines) {
+            let l = line.lowercased()
+            if l.contains("amrap") || l.contains("min") || l.contains("round") { continue }
+            if let m = Pattern.firstMatch(#"^\s*(\d+)\s+[a-z]"#, in: l), let n = Int(m[1]) {
+                total += n
+            }
+        }
+        return total > 0 ? total : nil
+    }
+}
