@@ -28,6 +28,7 @@ targets:
       properties:
         com.apple.developer.healthkit: true
         com.apple.developer.healthkit.access: []
+        com.apple.security.application-groups: [group.com.schwartzjoseph.wodlog]
     attributes:
       SystemCapabilities:
         com.apple.HealthKit:
@@ -49,6 +50,11 @@ targets:
     sources:
       - WODLogWidget
       - WODLog/Feed/WODFeed.swift
+      - WODLog/Shared/WidgetShared.swift
+    entitlements:
+      path: WODLogWidget/WODLogWidget.entitlements
+      properties:
+        com.apple.security.application-groups: [group.com.schwartzjoseph.wodlog]
     info:
       path: WODLogWidget/Info.plist
       properties:

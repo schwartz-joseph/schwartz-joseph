@@ -94,6 +94,12 @@ struct TodayView: View {
                 await refresh()
                 sendTodayToWatch()
             }
+            .task(id: loggedDaysKey) {
+                // Tell the widget which days are logged so it can move on to tomorrow's WOD.
+                let cutoff = Calendar.current.date(byAdding: .day, value: -14, to: Date()) ?? .distantPast
+                let days = Set(logs.filter { $0.date >= cutoff }.map { WidgetShared.dayKey($0.date) })
+                if WidgetShared.setLoggedDays(days) { WidgetCenter.shared.reloadAllTimelines() }
+            }
             .sheet(item: $loggingWOD) { wod in LogWorkoutView(wod: wod) }
             .sheet(isPresented: $showManualLog) { LogWorkoutView(wod: nil) }
             .fullScreenCover(item: $timerWOD) { TimerView(wod: $0) }
@@ -126,6 +132,10 @@ struct TodayView: View {
         } catch {
             errorText = error.localizedDescription
         }
+    }
+
+    private var loggedDaysKey: String {
+        logs.map { WidgetShared.dayKey($0.date) }.sorted().joined(separator: ",")
     }
 
     private func sendTodayToWatch() {

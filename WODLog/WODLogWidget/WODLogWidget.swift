@@ -4,6 +4,7 @@ import SwiftUI
 struct WODEntry: TimelineEntry {
     let date: Date
     let wod: FeedWOD?
+    var isNextDay = false      // showing tomorrow because today's is logged
 }
 
 struct WODProvider: TimelineProvider {
@@ -22,7 +23,7 @@ struct WODProvider: TimelineProvider {
         }
         Task {
             let items = (try? await WODFeedService.fetch()) ?? []
-            completion(WODEntry(date: Date(), wod: Self.wod(for: Date(), in: items) ?? Self.sample))
+            completion(Self.entry(at: Date(), items: items, fallback: Self.sample))
         }
     }
 
@@ -35,15 +36,29 @@ struct WODProvider: TimelineProvider {
                 completion(Timeline(entries: [WODEntry(date: now, wod: nil)], policy: .after(now.addingTimeInterval(1800))))
                 return
             }
-            // Today's WOD now, and tomorrow's at midnight if it's already posted.
-            var entries = [WODEntry(date: now, wod: Self.wod(for: now, in: items))]
             let midnight = cal.date(byAdding: .day, value: 1, to: cal.startOfDay(for: now))!
-            if let tomorrow = items.first(where: { cal.isDate($0.date, inSameDayAs: midnight) }) {
+            let current = Self.entry(at: now, items: items)
+            var entries = [current]
+            // At midnight, switch to that day's WOD (if it isn't already showing).
+            if !current.isNextDay, let tomorrow = items.first(where: { cal.isDate($0.date, inSameDayAs: midnight) }) {
                 entries.append(WODEntry(date: midnight, wod: tomorrow))
             }
-            // Refresh every 2 hours so a newly posted WOD shows up.
-            completion(Timeline(entries: entries, policy: .after(now.addingTimeInterval(2 * 3600))))
+            // Today is done but tomorrow isn't posted yet: check more often.
+            let waitingForTomorrow = WidgetShared.isLogged(now) && !current.isNextDay
+            let refresh = now.addingTimeInterval(waitingForTomorrow ? 45 * 60 : 2 * 3600)
+            completion(Timeline(entries: entries, policy: .after(min(refresh, midnight))))
         }
+    }
+
+    /// Today's WOD, or tomorrow's once today is logged and tomorrow's is posted.
+    static func entry(at now: Date, items: [FeedWOD], fallback: FeedWOD? = nil) -> WODEntry {
+        let cal = Calendar.current
+        if WidgetShared.isLogged(now),
+           let nextDay = cal.date(byAdding: .day, value: 1, to: now),
+           let tomorrow = items.first(where: { cal.isDate($0.date, inSameDayAs: nextDay) }) {
+            return WODEntry(date: now, wod: tomorrow, isNextDay: true)
+        }
+        return WODEntry(date: now, wod: wod(for: now, in: items) ?? fallback)
     }
 
     /// The WOD dated `day`, otherwise the latest one on or before it.
@@ -79,7 +94,7 @@ struct WODWidgetView: View {
         Group {
             if family == .accessoryRectangular {
                 VStack(alignment: .leading, spacing: 1) {
-                    Text("WOD").font(.caption2.bold())
+                    Text(entry.isNextDay ? "Tomorrow's WOD" : "WOD").font(.caption2.bold())
                     Text(lines.prefix(3).joined(separator: " · "))
                         .font(.caption2)
                         .lineLimit(3)
@@ -88,7 +103,7 @@ struct WODWidgetView: View {
             } else {
                 VStack(alignment: .leading, spacing: 4) {
                     HStack {
-                        Text(entry.wod.map { $0.date.formatted(.dateTime.weekday(.wide)) } ?? "WOD")
+                        Text(entry.isNextDay ? "Tomorrow" : (entry.wod.map { $0.date.formatted(.dateTime.weekday(.wide)) } ?? "WOD"))
                             .font(.caption.weight(.heavy))
                             .textCase(.uppercase)
                             .opacity(0.85)
