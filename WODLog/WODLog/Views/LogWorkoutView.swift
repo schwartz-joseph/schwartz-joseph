@@ -45,6 +45,17 @@ struct LogWorkoutView: View {
             Form {
                 workoutSection
                 scoreSection
+                if !pastLiftNames.isEmpty || !benchmarkName.trimmingCharacters(in: .whitespaces).isEmpty {
+                    Section("Past results") {
+                        PastResultsView(benchmarkName: benchmarkName,
+                                        liftNames: pastLiftNames,
+                                        repTarget: scoreType == .load ? primaryLift.reps : nil,
+                                        excludeLogID: existing?.id,
+                                        showLinks: false)
+                            .listRowInsets(EdgeInsets())
+                            .listRowBackground(Color.clear)
+                    }
+                }
                 liftsSection
                 Section("Notes") {
                     TextField("How did it feel? Weights used, scaling…", text: $notes, axis: .vertical)
@@ -178,6 +189,14 @@ struct LogWorkoutView: View {
     }
 
     // MARK: Helpers
+
+    /// Lifts to show history for: the main lift, any added sets, and lifts named in the WOD.
+    private var pastLiftNames: [String] {
+        var names = WODAnalyzer.lifts(in: wodText)
+        if scoreType == .load { names.insert(primaryLift.name, at: 0) }
+        names += extraLifts.map(\.name)
+        return names.filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
+    }
 
     private var liftSuggestions: [String] {
         let used = Records.liftSummaries(allLifts).map(\.name)

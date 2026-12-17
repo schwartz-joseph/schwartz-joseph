@@ -108,6 +108,12 @@ enum WODAnalyzer {
         return found.sorted { $0.0 < $1.0 }.map(\.1).filter { seen.insert($0.lowercased()).inserted }
     }
 
+    /// Just the barbell lifts mentioned in a workout description.
+    static func lifts(in text: String) -> [String] {
+        let known = Set(knownLifts)
+        return movements(in: text).filter { known.contains($0) }
+    }
+
     /// Keywords stored with a log: named workout, movements from the description, and logged lifts.
     static func keywords(benchmark: String?, text: String, lifts: [String]) -> [String] {
         var all: [String] = []

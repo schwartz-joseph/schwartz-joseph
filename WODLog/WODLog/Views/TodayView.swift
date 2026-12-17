@@ -133,6 +133,14 @@ private struct WODCard: View {
                     .padding()
                     .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 12))
 
+                let lifts = WODAnalyzer.lifts(in: wod.body)
+                if analysis.benchmarkName != nil || !lifts.isEmpty {
+                    PastResultsView(benchmarkName: analysis.benchmarkName,
+                                    liftNames: lifts,
+                                    repTarget: analysis.repMax,
+                                    highlightGuid: wod.guid)
+                }
+
                 ForEach(logs) { log in
                     Label("Logged: \(log.scoreDescription(unit)) \(log.isRx ? "Rx" : "Scaled")", systemImage: "checkmark.circle.fill")
                         .foregroundStyle(.green)
