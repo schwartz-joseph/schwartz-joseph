@@ -51,37 +51,64 @@ struct TimerView: View {
     @State private var closeAfterLog = false
 
     private let countdownLength = 10.0
-    private let tick = Timer.publish(every: 0.1, on: .main, in: .common).autoconnect()
 
     var body: some View {
+        // The modifier chain is split across `content` and `body` so the compiler can type-check it quickly.
+        content
+            .sheet(isPresented: $showLog, onDismiss: logDismissed) {
+                LogWorkoutView(wod: wod, prefill: result, onSaved: { closeAfterLog = true })
+            }
+    }
+
+    private var navigationTitle: String {
+        wod?.title ?? "Timer"
+    }
+
+    private var keepsScreenAwake: Bool {
+        switch phase {
+        case .countdown, .running, .paused: return true
+        case .setup, .finished: return false
+        }
+    }
+
+    private func logDismissed() {
+        if closeAfterLog { dismiss() }
+    }
+
+    private var phaseView: some View {
+        Group {
+            switch phase {
+            case .setup: setupView
+            case .finished: finishedView
+            default: runningView
+            }
+        }
+    }
+
+    private var content: some View {
         NavigationStack {
-            Group {
-                switch phase {
-                case .setup: setupView
-                case .finished: finishedView
-                default: runningView
+            phaseView
+                .navigationTitle(navigationTitle)
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Close") { dismiss() }
+                    }
                 }
-            }
-            .navigationTitle(wod.map { $0.title } ?? "Timer")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Close") { dismiss() }
-                }
-            }
         }
         .onAppear(perform: setup)
-        .onReceive(tick) { date in
-            now = date
-            update()
+        .task {
+            // Tick every 0.1 s while the view is on screen; cancelled automatically on disappear.
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(100))
+                now = Date()
+                update()
+            }
         }
-        .onChange(of: phase) { _, newPhase in
-            UIApplication.shared.isIdleTimerDisabled = (newPhase == .countdown || newPhase == .running || newPhase == .paused)
+        .onChange(of: phase) {
+            UIApplication.shared.isIdleTimerDisabled = keepsScreenAwake
         }
         .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
-        .sheet(isPresented: $showLog, onDismiss: { if closeAfterLog { dismiss() } }) {
-            LogWorkoutView(wod: wod, prefill: result, onSaved: { closeAfterLog = true })
-        }
     }
 
     // MARK: Setup
