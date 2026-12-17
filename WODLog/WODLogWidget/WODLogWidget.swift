@@ -45,9 +45,20 @@ struct WODProvider: TimelineProvider {
             }
             // Today is done but tomorrow isn't posted yet: check more often.
             let waitingForTomorrow = WidgetShared.isLogged(now) && !current.isNextDay
-            let refresh = now.addingTimeInterval(waitingForTomorrow ? 45 * 60 : 2 * 3600)
+            let refresh = waitingForTomorrow ? Self.nextCheckWhileWaiting(after: now) : now.addingTimeInterval(2 * 3600)
             completion(Timeline(entries: entries, policy: .after(min(refresh, midnight))))
         }
+    }
+
+    /// While waiting for tomorrow's WOD: nothing before 3 PM Eastern (the gym posts in the afternoon),
+    /// then every 45 minutes until it appears.
+    static func nextCheckWhileWaiting(after now: Date) -> Date {
+        var eastern = Calendar(identifier: .gregorian)
+        eastern.timeZone = TimeZone(identifier: "America/New_York") ?? .current
+        if let threePM = eastern.date(bySettingHour: 15, minute: 0, second: 0, of: now), now < threePM {
+            return threePM
+        }
+        return now.addingTimeInterval(45 * 60)
     }
 
     /// Today's WOD, or tomorrow's once today is logged and tomorrow's is posted.
