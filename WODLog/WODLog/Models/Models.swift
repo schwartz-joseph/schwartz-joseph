@@ -77,6 +77,9 @@ final class WorkoutLog {
     var isRx: Bool = true
     var scaledNotes: String = ""
     var keywords: [String] = []
+    var effort: Int?
+    var durationSeconds: Int?
+    var healthWorkoutID: String?
     var notes: String = ""
 
     @Relationship(deleteRule: .cascade, inverse: \LiftEntry.workout)
@@ -146,6 +149,84 @@ final class WorkoutLog {
 
     static func formatTime(_ seconds: Int) -> String {
         String(format: "%d:%02d", seconds / 60, seconds % 60)
+    }
+}
+
+// MARK: - Skill / conditioning test (max unbroken pull-ups, 2k row, ...)
+
+enum MetricKind: String, Codable, CaseIterable, Identifiable {
+    case reps, fastestTime, longestTime
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .reps: return "Max reps"
+        case .fastestTime: return "Time (faster is better)"
+        case .longestTime: return "Time (longer is better)"
+        }
+    }
+
+    var isTime: Bool { self != .reps }
+}
+
+@Model
+final class MetricEntry {
+    var id: UUID = UUID()
+    var date: Date = Date()
+    var name: String = ""
+    var kindRaw: String = MetricKind.reps.rawValue
+    var value: Double = 0      // reps, or seconds for time kinds
+    var notes: String = ""
+
+    init(date: Date, name: String, kind: MetricKind, value: Double, notes: String = "") {
+        self.date = date
+        self.name = name
+        self.kindRaw = kind.rawValue
+        self.value = value
+        self.notes = notes
+    }
+
+    var kind: MetricKind {
+        get { MetricKind(rawValue: kindRaw) ?? .reps }
+        set { kindRaw = newValue.rawValue }
+    }
+
+    var key: String { name.trimmingCharacters(in: .whitespaces).lowercased() }
+
+    /// Bigger is always better.
+    var rank: Double { kind == .fastestTime ? -value : value }
+
+    var formatted: String {
+        kind.isTime ? WorkoutLog.formatTime(Int(value)) : "\(Int(value)) reps"
+    }
+}
+
+enum MetricCatalog {
+    static let known: [(name: String, kind: MetricKind)] = [
+        ("Max Unbroken Pull-ups", .reps),
+        ("Max Unbroken Chest-to-Bar", .reps),
+        ("Max Unbroken Toes-to-Bar", .reps),
+        ("Max Unbroken Bar Muscle-ups", .reps),
+        ("Max Unbroken Ring Muscle-ups", .reps),
+        ("Max Unbroken Handstand Push-ups", .reps),
+        ("Max Unbroken Double-Unders", .reps),
+        ("Max Push-ups", .reps),
+        ("Max Strict Pull-ups", .reps),
+        ("500m Row", .fastestTime),
+        ("1k Row", .fastestTime),
+        ("2k Row", .fastestTime),
+        ("5k Row", .fastestTime),
+        ("1k Ski", .fastestTime),
+        ("1 Mile Run", .fastestTime),
+        ("5k Run", .fastestTime),
+        ("L-Sit Hold", .longestTime),
+        ("Dead Hang", .longestTime),
+        ("Handstand Hold", .longestTime),
+        ("Plank Hold", .longestTime),
+    ]
+
+    static func kind(for name: String) -> MetricKind? {
+        known.first { $0.name.caseInsensitiveCompare(name.trimmingCharacters(in: .whitespaces)) == .orderedSame }?.kind
     }
 }
 

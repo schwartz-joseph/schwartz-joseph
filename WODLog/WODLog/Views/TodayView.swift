@@ -1,5 +1,6 @@
 import SwiftUI
 import SwiftData
+import WidgetKit
 
 struct TodayView: View {
     @Environment(\.modelContext) private var context
@@ -11,6 +12,8 @@ struct TodayView: View {
     @State private var errorText: String?
     @State private var loggingWOD: CachedWOD?
     @State private var showManualLog = false
+    @State private var timerWOD: CachedWOD?
+    @State private var showFreeTimer = false
 
     var body: some View {
         NavigationStack {
@@ -33,6 +36,7 @@ struct TodayView: View {
                             WODCard(wod: wod,
                                     logs: logs.filter { $0.wodGuid == wod.guid },
                                     onLog: { loggingWOD = wod },
+                                    onTimer: { timerWOD = wod },
                                     onRefresh: { await refresh() })
                                 .tag(Optional(wod.guid))
                         }
@@ -49,6 +53,9 @@ struct TodayView: View {
                     }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
+                    Button { showFreeTimer = true } label: { Label("Timer", systemImage: "stopwatch") }
+                }
+                ToolbarItem(placement: .topBarTrailing) {
                     Button { showManualLog = true } label: { Label("Log other workout", systemImage: "plus") }
                 }
             }
@@ -58,6 +65,8 @@ struct TodayView: View {
             }
             .sheet(item: $loggingWOD) { wod in LogWorkoutView(wod: wod) }
             .sheet(isPresented: $showManualLog) { LogWorkoutView(wod: nil) }
+            .fullScreenCover(item: $timerWOD) { TimerView(wod: $0) }
+            .fullScreenCover(isPresented: $showFreeTimer) { TimerView(wod: nil) }
         }
     }
 
@@ -79,6 +88,7 @@ struct TodayView: View {
                 }
             }
             try? context.save()
+            WidgetCenter.shared.reloadAllTimelines()
             errorText = nil
             if selection == nil || !wods.contains(where: { $0.guid == selection }) {
                 selection = Self.defaultSelection(items.map { (guid: $0.guid, date: $0.date) })
@@ -102,6 +112,7 @@ private struct WODCard: View {
     let wod: CachedWOD
     let logs: [WorkoutLog]
     let onLog: () -> Void
+    let onTimer: () -> Void
     let onRefresh: () async -> Void
     @AppStorage("weightUnit") private var unit: WeightUnit = .lb
 
@@ -159,6 +170,15 @@ private struct WODCard: View {
                         .padding(.vertical, 6)
                 }
                 .buttonStyle(.borderedProminent)
+                .controlSize(.large)
+
+                Button(action: onTimer) {
+                    Label("Start Timer", systemImage: "stopwatch")
+                        .font(.headline)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 4)
+                }
+                .buttonStyle(.bordered)
                 .controlSize(.large)
 
                 Text("Swipe for other days")

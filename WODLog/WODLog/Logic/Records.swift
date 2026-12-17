@@ -108,21 +108,71 @@ enum Records {
         }
     }
 
+    struct WeekEffort: Identifiable {
+        var id: Date { weekStart }
+        let weekStart: Date
+        let average: Double?
+    }
+
+    static func weeklyEffort(_ logs: [WorkoutLog], weeks: Int = 12, calendar: Calendar = .current, now: Date = Date()) -> [WeekEffort] {
+        guard let thisWeek = calendar.dateInterval(of: .weekOfYear, for: now)?.start else { return [] }
+        let byWeek = Dictionary(grouping: logs.filter { $0.effort != nil }) {
+            calendar.dateInterval(of: .weekOfYear, for: $0.date)?.start ?? $0.date
+        }
+        return (0..<weeks).reversed().map { offset in
+            let start = calendar.date(byAdding: .weekOfYear, value: -offset, to: thisWeek)!
+            let values = (byWeek[start] ?? []).compactMap(\.effort)
+            return WeekEffort(weekStart: start, average: values.isEmpty ? nil : Double(values.reduce(0, +)) / Double(values.count))
+        }
+    }
+
+    // MARK: Skills
+
+    struct MetricSummary: Identifiable {
+        var id: String { key }
+        let key: String
+        let name: String
+        let kind: MetricKind
+        let entries: [MetricEntry]
+        var best: MetricEntry? { entries.max(by: { $0.rank < $1.rank }) }
+    }
+
+    static func metricSummaries(_ metrics: [MetricEntry]) -> [MetricSummary] {
+        Dictionary(grouping: metrics.filter { !$0.key.isEmpty }, by: \.key)
+            .map { key, entries in
+                let newest = entries.max(by: { $0.date < $1.date })!
+                return MetricSummary(key: key, name: newest.name, kind: newest.kind, entries: entries)
+            }
+            .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+    }
+
+    static func metricPRMessage(name: String, kind: MetricKind, value: Double, existing: [MetricEntry]) -> String? {
+        let key = name.trimmingCharacters(in: .whitespaces).lowercased()
+        let rank = kind == .fastestTime ? -value : value
+        guard let prior = existing.filter({ $0.key == key && $0.kind == kind }).max(by: { $0.rank < $1.rank }),
+              rank > prior.rank else { return nil }
+        let formatted = kind.isTime ? WorkoutLog.formatTime(Int(value)) : "\(Int(value)) reps"
+        return "\(name): \(formatted) (was \(prior.formatted))"
+    }
+
     // MARK: CSV export
 
-    static func csv(logs: [WorkoutLog], lifts: [LiftEntry], unit: WeightUnit) -> String {
+    static func csv(logs: [WorkoutLog], lifts: [LiftEntry], metrics: [MetricEntry] = [], unit: WeightUnit) -> String {
         let df = ISO8601DateFormatter()
         df.formatOptions = [.withFullDate]
         let w = "weight_\(unit.rawValue)"
-        var rows = [["type", "date", "title", "named_workout", "score_type", "score", "rx", "scaling", "lift", "reps", w, "notes"]]
+        var rows = [["type", "date", "title", "named_workout", "score_type", "score", "rx", "scaling", "effort", "lift", "reps", w, "notes"]]
         for log in logs.sorted(by: { $0.date < $1.date }) {
             rows.append(["workout", df.string(from: log.date), log.title, log.benchmarkName ?? "",
-                         log.scoreType.label, log.scoreDescription(unit), log.isRx ? "Rx" : "Scaled", log.scaledNotes, "", "", "", log.notes])
+                         log.scoreType.label, log.scoreDescription(unit), log.isRx ? "Rx" : "Scaled", log.scaledNotes, log.effort.map { String($0) } ?? "", "", "", "", log.notes])
         }
         for lift in lifts.sorted(by: { $0.date < $1.date }) {
             let weight = (unit.fromLb(lift.weightLb) * 10).rounded() / 10
-            rows.append(["lift", df.string(from: lift.date), lift.workout?.title ?? "", "", "", "", "", "",
+            rows.append(["lift", df.string(from: lift.date), lift.workout?.title ?? "", "", "", "", "", "", "",
                          lift.liftName, String(lift.reps), String(weight), lift.notes])
+        }
+        for m in metrics.sorted(by: { $0.date < $1.date }) {
+            rows.append(["skill", df.string(from: m.date), m.name, "", m.kind.label, m.formatted, "", "", "", "", "", "", m.notes])
         }
         return rows.map { $0.map(escape).joined(separator: ",") }.joined(separator: "\n") + "\n"
     }
@@ -132,9 +182,9 @@ enum Records {
         return "\"" + field.replacingOccurrences(of: "\"", with: "\"\"") + "\""
     }
 
-    static func writeCSV(logs: [WorkoutLog], lifts: [LiftEntry], unit: WeightUnit) throws -> URL {
+    static func writeCSV(logs: [WorkoutLog], lifts: [LiftEntry], metrics: [MetricEntry] = [], unit: WeightUnit) throws -> URL {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("WODLog-export.csv")
-        try csv(logs: logs, lifts: lifts, unit: unit).write(to: url, atomically: true, encoding: .utf8)
+        try csv(logs: logs, lifts: lifts, metrics: metrics, unit: unit).write(to: url, atomically: true, encoding: .utf8)
         return url
     }
 }

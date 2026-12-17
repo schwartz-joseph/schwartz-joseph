@@ -13,6 +13,7 @@ struct PastResultsView: View {
     @Query(sort: \WorkoutLog.date, order: .reverse) private var allLogs: [WorkoutLog]
     @Query(sort: \LiftEntry.date, order: .reverse) private var allLifts: [LiftEntry]
     @AppStorage("weightUnit") private var unit: WeightUnit = .lb
+    @State private var plateTarget: PlateTarget?
 
     private var benchmarkKey: String? {
         let k = (benchmarkName ?? "").trimmingCharacters(in: .whitespaces).lowercased()
@@ -35,6 +36,7 @@ struct PastResultsView: View {
                 liftBlock(name: name)
             }
         }
+        .sheet(item: $plateTarget) { PlateCalculatorView(target: $0.weight) }
     }
 
     // MARK: Named workout
@@ -136,17 +138,23 @@ struct PastResultsView: View {
                     }
                 }
 
-                Text("Targets from est. 1RM")
+                Text("Targets from est. 1RM · tap for plates")
                     .font(.caption.bold()).foregroundStyle(.secondary)
                     .padding(.top, 4)
                 HStack {
                     ForEach([60, 70, 75, 80, 85, 90], id: \.self) { pct in
-                        VStack(spacing: 2) {
-                            Text("\(pct)%").font(.caption2).foregroundStyle(.secondary)
-                            Text(shortWeight(summary.bestEstimated1RM * Double(pct) / 100))
-                                .font(.caption.bold()).monospacedDigit()
+                        let lb = summary.bestEstimated1RM * Double(pct) / 100
+                        Button {
+                            plateTarget = PlateTarget(weight: roundedDisplay(lb))
+                        } label: {
+                            VStack(spacing: 2) {
+                                Text("\(pct)%").font(.caption2).foregroundStyle(.secondary)
+                                Text(shortWeight(lb))
+                                    .font(.caption.bold()).monospacedDigit()
+                            }
+                            .frame(maxWidth: .infinity)
                         }
-                        .frame(maxWidth: .infinity)
+                        .buttonStyle(.borderless)
                     }
                 }
 
@@ -181,10 +189,14 @@ struct PastResultsView: View {
             .sorted { $0.date > $1.date }
     }
 
-    private func shortWeight(_ lb: Double) -> String {
-        // Round to the nearest 5 lb / 2.5 kg, the smallest jump most gyms can load.
+    /// Rounded to the nearest 5 lb / 2.5 kg, the smallest jump most gyms can load.
+    private func roundedDisplay(_ lb: Double) -> Double {
         let step = unit == .lb ? 5.0 : 2.5
-        let v = (unit.fromLb(lb) / step).rounded() * step
+        return (unit.fromLb(lb) / step).rounded() * step
+    }
+
+    private func shortWeight(_ lb: Double) -> String {
+        let v = roundedDisplay(lb)
         return v == v.rounded() ? String(Int(v)) : String(format: "%.1f", v)
     }
 

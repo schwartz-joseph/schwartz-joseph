@@ -12,6 +12,8 @@ struct LiftDraft: Identifiable {
 struct LogWorkoutView: View {
     let wod: CachedWOD?
     var existing: WorkoutLog? = nil
+    var prefill: TimerResult? = nil
+    var onSaved: (() -> Void)? = nil
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var context
@@ -35,6 +37,8 @@ struct LogWorkoutView: View {
     @State private var isRx = true
     @State private var scaledNotes = ""
     @State private var notes = ""
+    @State private var effort: Int?
+    @State private var durationSeconds: Int?
     @State private var primaryLift = LiftDraft()
     @State private var extraLifts: [LiftDraft] = []
     @State private var prMessages: [String] = []
@@ -57,6 +61,7 @@ struct LogWorkoutView: View {
                     }
                 }
                 liftsSection
+                effortSection
                 Section("Notes") {
                     TextField("How did it feel? Weights used, scaling…", text: $notes, axis: .vertical)
                         .lineLimit(3...8)
@@ -78,7 +83,7 @@ struct LogWorkoutView: View {
             }
             .onAppear(perform: setup)
             .alert("🎉 New PR!", isPresented: $showPRAlert) {
-                Button("Let's go") { dismiss() }
+                Button("Let's go") { dismiss(); onSaved?() }
             } message: {
                 Text(prMessages.joined(separator: "\n"))
             }
@@ -171,6 +176,49 @@ struct LogWorkoutView: View {
         }
     }
 
+    private var effortSection: some View {
+        Section {
+            HStack(spacing: 4) {
+                ForEach(1...10, id: \.self) { n in
+                    Button {
+                        effort = effort == n ? nil : n
+                    } label: {
+                        Text("\(n)")
+                            .font(.subheadline.bold())
+                            .frame(maxWidth: .infinity, minHeight: 34)
+                            .background(n == effort ? Self.effortColor(n) : Color.secondary.opacity(0.12),
+                                        in: RoundedRectangle(cornerRadius: 8))
+                            .foregroundStyle(n == effort ? Color.white : Color.primary)
+                    }
+                    .buttonStyle(.borderless)
+                }
+            }
+        } header: {
+            Text("Effort (RPE)")
+        } footer: {
+            Text(effort.map { "\($0): \(Self.effortLabel($0))" } ?? "How hard did it feel? 1 = easy, 10 = all-out. Tap again to clear.")
+        }
+    }
+
+    static func effortLabel(_ n: Int) -> String {
+        switch n {
+        case ...3: return "Easy"
+        case 4...5: return "Moderate"
+        case 6...7: return "Hard"
+        case 8...9: return "Very hard"
+        default: return "All-out"
+        }
+    }
+
+    static func effortColor(_ n: Int) -> Color {
+        switch n {
+        case ...3: return .green
+        case 4...5: return .yellow
+        case 6...7: return .orange
+        default: return .red
+        }
+    }
+
     private func liftRow(_ row: Binding<LiftDraft>) -> some View {
         HStack {
             Menu {
@@ -238,6 +286,8 @@ struct LogWorkoutView: View {
             isRx = log.isRx
             scaledNotes = log.scaledNotes
             notes = log.notes
+            effort = log.effort
+            durationSeconds = log.durationSeconds
             var drafts = log.lifts.sorted { $0.date < $1.date }.map {
                 LiftDraft(name: $0.liftName, reps: $0.reps, weight: unit.fromLb($0.weightLb))
             }
@@ -246,16 +296,25 @@ struct LogWorkoutView: View {
             return
         }
 
-        guard let wod else { return }
-        let a = WODAnalyzer.analyze(wod.body)
-        date = wod.date
-        title = wod.title
-        wodText = wod.body
-        wodGuid = wod.guid
-        benchmarkName = a.benchmarkName ?? ""
-        scoreType = a.scoreType
-        repsPerRound = a.repsPerRound
-        primaryLift = LiftDraft(name: a.liftName ?? "", reps: a.repMax ?? 1)
+        if let wod {
+            let a = WODAnalyzer.analyze(wod.body)
+            date = wod.date
+            title = wod.title
+            wodText = wod.body
+            wodGuid = wod.guid
+            benchmarkName = a.benchmarkName ?? ""
+            scoreType = a.scoreType
+            repsPerRound = a.repsPerRound
+            primaryLift = LiftDraft(name: a.liftName ?? "", reps: a.repMax ?? 1)
+        }
+
+        if let p = prefill {
+            durationSeconds = p.durationSeconds
+            if p.scoreType != .other || scoreType == .other { scoreType = p.scoreType }
+            if let t = p.seconds { minutes = t / 60; seconds = t % 60 }
+            if p.rounds != nil { rounds = p.rounds }
+            if p.reps != nil { reps = p.reps }
+        }
     }
 
     private func save() {
@@ -273,6 +332,8 @@ struct LogWorkoutView: View {
         log.isRx = isRx
         log.scaledNotes = isRx ? "" : scaledNotes.trimmingCharacters(in: .whitespacesAndNewlines)
         log.notes = notes
+        log.effort = effort
+        log.durationSeconds = durationSeconds
         log.repsPerRound = repsPerRound
         log.timeSeconds = nil; log.rounds = nil; log.reps = nil; log.loadLb = nil; log.scoreText = ""
 
@@ -311,9 +372,11 @@ struct LogWorkoutView: View {
             text: wodText,
             lifts: drafts.filter { $0.weight != nil }.map(\.name))
         try? context.save()
+        HealthSync.saveIfEnabled(log)
 
         if messages.isEmpty {
             dismiss()
+            onSaved?()
         } else {
             prMessages = messages
             showPRAlert = true

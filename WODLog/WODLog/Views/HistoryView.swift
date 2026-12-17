@@ -130,6 +130,12 @@ struct WorkoutRow: View {
             HStack(spacing: 6) {
                 let score = log.scoreDescription(unit)
                 if !score.isEmpty { Text(score).font(.subheadline.bold()) }
+                if let e = log.effort {
+                    Text("RPE \(e)")
+                        .font(.caption.bold())
+                        .padding(.horizontal, 6).padding(.vertical, 2)
+                        .background(LogWorkoutView.effortColor(e).opacity(0.25), in: Capsule())
+                }
                 Text(log.isRx ? "Rx" : "Scaled")
                     .font(.caption.bold())
                     .padding(.horizontal, 6).padding(.vertical, 2)

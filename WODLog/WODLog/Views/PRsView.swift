@@ -2,14 +2,16 @@ import SwiftUI
 import SwiftData
 
 struct PRsView: View {
-    enum Mode: String, CaseIterable { case lifts = "Lifts", benchmarks = "Named WODs" }
+    enum Mode: String, CaseIterable { case lifts = "Lifts", benchmarks = "Named WODs", skills = "Skills" }
 
     @Query private var lifts: [LiftEntry]
     @Query private var logs: [WorkoutLog]
+    @Query private var metrics: [MetricEntry]
     @AppStorage("weightUnit") private var unit: WeightUnit = .lb
     @State private var mode: Mode = .lifts
     @State private var addingLift = false
     @State private var addingWorkout = false
+    @State private var addingMetric = false
 
     var body: some View {
         NavigationStack {
@@ -23,6 +25,7 @@ struct PRsView: View {
                 switch mode {
                 case .lifts: liftList
                 case .benchmarks: benchmarkList
+                case .skills: skillList
                 }
             }
             .navigationTitle("Personal Records")
@@ -31,11 +34,13 @@ struct PRsView: View {
                     Menu {
                         Button("Log a lift / old PR", systemImage: "dumbbell") { addingLift = true }
                         Button("Log a named workout", systemImage: "star") { addingWorkout = true }
+                        Button("Log a skill / conditioning test", systemImage: "figure.gymnastics") { addingMetric = true }
                     } label: { Image(systemName: "plus") }
                 }
             }
             .sheet(isPresented: $addingLift) { AddLiftView() }
             .sheet(isPresented: $addingWorkout) { LogWorkoutView(wod: nil) }
+            .sheet(isPresented: $addingMetric) { AddMetricView() }
         }
     }
 
@@ -62,6 +67,30 @@ struct PRsView: View {
                                 Tag(text: "\(r)RM \(unit.format(best.weightLb))", systemImage: "trophy.fill", color: .orange)
                             }
                         }
+                    }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private var skillList: some View {
+        let summaries = Records.metricSummaries(metrics)
+        if summaries.isEmpty {
+            Text("Track max unbroken pull-ups, double-unders, row and run times, holds and more. Tap + → Log a skill.")
+                .foregroundStyle(.secondary)
+        }
+        ForEach(summaries) { s in
+            NavigationLink {
+                MetricDetailView(metricKey: s.key, title: s.name)
+            } label: {
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(s.name).font(.headline)
+                        Text("\(s.entries.count) logged").font(.caption).foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    if let best = s.best {
+                        Tag(text: best.formatted, systemImage: "trophy.fill", color: .orange)
                     }
                 }
             }

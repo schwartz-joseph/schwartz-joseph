@@ -1,13 +1,22 @@
 import SwiftUI
 import SwiftData
 import Charts
+import UniformTypeIdentifiers
 
 struct StatsView: View {
     @Query(sort: \WorkoutLog.date) private var logs: [WorkoutLog]
     @Query(sort: \LiftEntry.date) private var lifts: [LiftEntry]
+    @Query(sort: \MetricEntry.date) private var metrics: [MetricEntry]
+    @Environment(\.modelContext) private var context
     @AppStorage("weightUnit") private var unit: WeightUnit = .lb
+    @AppStorage(HealthSync.enabledKey) private var healthEnabled = false
+    @AppStorage(HealthSync.classMinutesKey) private var classMinutes = 60
     @State private var exportURL: URL?
+    @State private var backupURL: URL?
     @State private var exportError: String?
+    @State private var showImporter = false
+    @State private var restoreMessage: String?
+    @State private var showPlates = false
 
     var body: some View {
         let dates = Records.activityDates(logs: logs, lifts: lifts)
@@ -33,6 +42,19 @@ struct StatsView: View {
                     }
                     .chartYAxis { AxisMarks(values: .automatic(desiredCount: 4)) }
                     .frame(height: 180)
+                }
+
+                let efforts = Records.weeklyEffort(logs)
+                if efforts.contains(where: { $0.average != nil }) {
+                    Section("Average effort (RPE) per week") {
+                        Chart(efforts.filter { $0.average != nil }) { w in
+                            LineMark(x: .value("Week", w.weekStart, unit: .weekOfYear), y: .value("RPE", w.average ?? 0))
+                                .interpolationMethod(.monotone)
+                            PointMark(x: .value("Week", w.weekStart, unit: .weekOfYear), y: .value("RPE", w.average ?? 0))
+                        }
+                        .chartYScale(domain: 1...10)
+                        .frame(height: 160)
+                    }
                 }
 
                 let summaries = Records.liftSummaries(lifts)
@@ -65,31 +87,99 @@ struct StatsView: View {
                     }
                 }
 
+                Section("Tools") {
+                    Button {
+                        showPlates = true
+                    } label: {
+                        Label("Plate calculator", systemImage: "circle.grid.cross")
+                    }
+                }
+
                 Section {
                     Picker("Weight unit", selection: $unit) {
                         ForEach(WeightUnit.allCases) { Text($0.rawValue).tag($0) }
                     }
                     .pickerStyle(.segmented)
-                    if let exportURL {
-                        ShareLink(item: exportURL) {
-                            Label("Export all data (CSV)", systemImage: "square.and.arrow.up")
+                    if HealthSync.isAvailable {
+                        Toggle(isOn: $healthEnabled) {
+                            Label("Save workouts to Apple Health", systemImage: "heart.fill")
                         }
-                    } else if let exportError {
-                        Text(exportError).foregroundStyle(.red)
+                        .onChange(of: healthEnabled) { _, on in
+                            guard on else { return }
+                            Task {
+                                let ok = await HealthSync.requestAuthorization()
+                                if !ok {
+                                    healthEnabled = false
+                                    restoreMessage = "Health access wasn't allowed. You can turn it on in the Health app → Sharing → Apps → WOD Log."
+                                }
+                            }
+                        }
+                        if healthEnabled {
+                            Stepper("Workout length: \(classMinutes) min", value: $classMinutes, in: 10...180, step: 5)
+                        }
                     }
                 } header: {
                     Text("Settings")
                 } footer: {
-                    Text("The CSV opens in Numbers, Excel or Google Sheets.")
+                    if healthEnabled {
+                        Text("Each logged workout is saved to Health as a Cross Training workout of this length. Leave this off if your Apple Watch already records your classes, or they'll count twice.")
+                    }
+                }
+
+                Section {
+                    if let backupURL {
+                        ShareLink(item: backupURL) {
+                            Label("Back up all data", systemImage: "externaldrive.badge.icloud")
+                        }
+                    }
+                    Button {
+                        showImporter = true
+                    } label: {
+                        Label("Restore from backup", systemImage: "arrow.counterclockwise.icloud")
+                    }
+                    if let exportURL {
+                        ShareLink(item: exportURL) {
+                            Label("Export to spreadsheet (CSV)", systemImage: "tablecells")
+                        }
+                    }
+                    if let exportError {
+                        Text(exportError).foregroundStyle(.red)
+                    }
+                } header: {
+                    Text("Backup")
+                } footer: {
+                    Text("Back up saves one file. Choose “Save to Files” and put it in iCloud Drive. Restore adds anything from a backup that isn't already in the app, so it's safe to run more than once.")
                 }
             }
             .navigationTitle("Progress")
-            .task(id: "\(logs.count)-\(lifts.count)-\(unit.rawValue)") {
+            .task(id: "\(logs.count)-\(lifts.count)-\(metrics.count)-\(unit.rawValue)") {
                 do {
-                    exportURL = try Records.writeCSV(logs: logs, lifts: lifts, unit: unit)
+                    exportURL = try Records.writeCSV(logs: logs, lifts: lifts, metrics: metrics, unit: unit)
+                    backupURL = try Backup.export(logs: logs, lifts: lifts, metrics: metrics)
                 } catch {
                     exportError = error.localizedDescription
                 }
+            }
+            .fileImporter(isPresented: $showImporter, allowedContentTypes: [.json]) { result in
+                switch result {
+                case .success(let url):
+                    do {
+                        let n = try Backup.restore(from: url, into: context)
+                        restoreMessage = n == 0 ? "Everything in that backup is already in the app." : "Restored \(n) item\(n == 1 ? "" : "s")."
+                    } catch {
+                        restoreMessage = "Couldn't read that backup: \(error.localizedDescription)"
+                    }
+                case .failure(let error):
+                    restoreMessage = error.localizedDescription
+                }
+            }
+            .alert("WOD Log", isPresented: Binding(get: { restoreMessage != nil }, set: { if !$0 { restoreMessage = nil } })) {
+                Button("OK") { restoreMessage = nil }
+            } message: {
+                Text(restoreMessage ?? "")
+            }
+            .sheet(isPresented: $showPlates) {
+                PlateCalculatorView(target: unit == .lb ? 135 : 60)
             }
         }
     }

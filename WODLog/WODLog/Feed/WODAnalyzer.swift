@@ -7,6 +7,10 @@ struct WODAnalysis {
     var liftName: String?
     var repMax: Int?
     var repsPerRound: Int?
+    var amrapMinutes: Int?
+    var timeCapMinutes: Int?
+    var emomMinutes: Int?
+    var emomIntervalSeconds: Int?
 }
 
 enum WODAnalyzer {
@@ -132,6 +136,33 @@ enum WODAnalyzer {
         a.liftName = liftName(in: lower)
         a.repMax = repMax(in: lower)
 
+        a.amrapMinutes = firstInt(in: lower, patterns: [
+            #"(\d+)\s*-?\s*min(?:ute)?s?\.?\s*amrap"#,
+            #"amrap\s*(?:of\s*|in\s*|for\s*|x\s*)?(\d+)"#,
+            #"as many (?:rounds|reps)[^\n]*?in\s*(\d+)\s*min"#,
+        ])
+        a.timeCapMinutes = firstInt(in: lower, patterns: [
+            #"(\d+)\s*-?\s*min(?:ute)?s?\.?\s*(?:time\s*)?cap"#,
+            #"time\s*cap\s*(?:of\s*|:\s*)?(\d+)"#,
+            #"on\s*an?\s*(\d+):00\s*clock"#,
+        ])
+        if let m = Pattern.firstMatch(#"every\s*(\d+)\s*min(?:ute)?s?\s*for\s*(\d+)\s*(min|round)"#, in: lower),
+           let every = Int(m[1]), let n = Int(m[2]) {
+            a.emomIntervalSeconds = every * 60
+            a.emomMinutes = m[3] == "min" ? n : n * every
+        } else if let m = Pattern.firstMatch(#"e(\d)mom\s*(?:x\s*|for\s*)?(\d+)"#, in: lower),
+                  let every = Int(m[1]), let n = Int(m[2]) {
+            a.emomIntervalSeconds = every * 60
+            a.emomMinutes = n
+        } else if let n = firstInt(in: lower, patterns: [
+            #"\bemom\s*(?:x\s*|for\s*|of\s*)?(\d+)"#,
+            #"(\d+)\s*-?\s*min(?:ute)?s?\.?\s*emom"#,
+            #"every minute on the minute\s*(?:for\s*)?(\d+)"#,
+        ]) {
+            a.emomIntervalSeconds = 60
+            a.emomMinutes = n
+        }
+
         if lower.contains("amrap") || lower.contains("as many rounds") || lower.contains("as many reps") {
             a.scoreType = .roundsReps
             a.repsPerRound = repsPerRound(in: text)
@@ -145,6 +176,13 @@ enum WODAnalyzer {
             a.scoreType = .load
         }
         return a
+    }
+
+    private static func firstInt(in text: String, patterns: [String]) -> Int? {
+        for p in patterns {
+            if let m = Pattern.firstMatch(p, in: text), let n = Int(m[1]) { return n }
+        }
+        return nil
     }
 
     static func benchmarkName(in text: String) -> String? {

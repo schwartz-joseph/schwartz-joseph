@@ -12,7 +12,8 @@ An iPhone app for logging CrossFit workouts. It pulls the daily WOD from the 850
    ```bash
    cd WODLog && xcodegen && open WODLog.xcodeproj
    ```
-3. In Xcode, select the **WODLog** target, then **Signing & Capabilities**. Under **Team**, pick your Apple ID (add it under Xcode → Settings → Accounts if needed). If Xcode says the bundle ID is taken, change it to something unique.
+3. In Xcode, select the **WODLog** project in the sidebar. For **both** targets (**WODLog** and **WODLogWidget**), open **Signing & Capabilities** and pick your Apple ID under **Team** (add it under Xcode → Settings → Accounts if needed). If Xcode says the bundle ID is taken, change `com.schwartzjoseph` to something unique in `project.yml` and run `xcodegen` again.
+   To stop re-picking the team after every `xcodegen`, put your Team ID (Xcode → Settings → Accounts) in `DEVELOPMENT_TEAM` in `project.yml`.
 4. Plug in your iPhone, select it as the run destination at the top of the window, and press ⌘R.
 5. First run only: on the iPhone, open **Settings → General → VPN & Device Management**, trust your developer certificate, and turn on **Developer Mode** if iOS asks for it.
 
@@ -22,7 +23,15 @@ Needs iOS 17 or later and Xcode 15 or later.
 
 ## What it does
 
-- **WOD tab:** today's WOD from the gym feed, cached for offline use. Swipe for other days and tap **Log It**. The log form guesses the score type (for time, AMRAP, rep max), the named workout (e.g. “Kelly”) and the lift.
-- **History:** every workout logged, with search. Tap one to edit it, swipe to delete.
-- **PRs:** best 1/3/5 rep maxes and estimated 1RM for each lift, plus best Rx and Scaled scores for each named workout. Saving a new PR shows a celebration. Use **+** to enter your existing PRs.
-- **Progress:** session counts, a weekly streak, sessions-per-week chart, lift trends, percentage charts and CSV export. Weight units (lb/kg) are set here too.
+- **WOD tab:** today's WOD from the gym feed, cached for offline use. Swipe for other days. **Log It** pre-fills the score type, named workout and lift. **Your history** shows past results for the same named workout or lifts, with percentage targets; tap a target for the plates to load.
+- **Timer:** For Time (with optional cap), AMRAP and EMOM, set up from the WOD text. 10-second countdown, beeps and haptics, a big tap-to-count rounds button with split times, and **Log It** fills in your score.
+- **Log form:** Rx/Scaled with scaling notes, lifts, effort rating (RPE 1–10) and notes.
+- **History:** always-visible search, keyword chips (movements, lifts, named workouts) and search suggestions. Tap a workout to edit or share it.
+- **PRs:** lifts (1/3/5RM, estimated 1RM), named workouts (best Rx and Scaled) and skills (max unbroken reps, row/run times, holds). New PRs are celebrated.
+- **Progress:** sessions, weekly streak, weekly charts for sessions and effort, lift trends, plate calculator, Apple Health, backup and restore, CSV export and lb/kg.
+- **Share:** a 1080×1350 image card of any logged workout.
+- **Widget:** today's WOD on the Home Screen or Lock Screen. Long-press the Home Screen → **+** (or **Edit** → **Add Widget**) → **WOD Log**.
+
+### Apple Health
+
+Turn it on in **Progress → Settings**. Each logged workout is saved as a Cross Training workout of the length you set. Leave it off if your Apple Watch already records your classes.

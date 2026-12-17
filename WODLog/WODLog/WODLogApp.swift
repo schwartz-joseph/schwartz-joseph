@@ -7,7 +7,7 @@ struct WODLogApp: App {
         WindowGroup {
             RootView()
         }
-        .modelContainer(for: [WorkoutLog.self, LiftEntry.self, CachedWOD.self])
+        .modelContainer(for: [WorkoutLog.self, LiftEntry.self, CachedWOD.self, MetricEntry.self])
     }
 }
 

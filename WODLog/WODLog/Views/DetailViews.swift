@@ -13,6 +13,7 @@ struct LiftDetailView: View {
     @AppStorage("weightUnit") private var unit: WeightUnit = .lb
     @State private var metricReps = 0   // 0 = estimated 1RM, otherwise a rep count
     @State private var addingLift = false
+    @State private var plateTarget: PlateTarget?
 
     private var entries: [LiftEntry] { allLifts.filter { $0.key == liftKey } }
     private var summary: Records.LiftSummary { Records.LiftSummary(key: liftKey, name: title, entries: entries) }
@@ -72,16 +73,22 @@ struct LiftDetailView: View {
             Section {
                 let base = summary.bestEstimated1RM
                 ForEach([95, 90, 85, 80, 75, 70, 65, 60, 50], id: \.self) { pct in
-                    HStack {
-                        Text("\(pct)%")
-                        Spacer()
-                        Text(unit.format(base * Double(pct) / 100)).monospacedDigit()
+                    Button {
+                        plateTarget = PlateTarget(weight: (unit.fromLb(base * Double(pct) / 100) / (unit == .lb ? 5 : 2.5)).rounded() * (unit == .lb ? 5 : 2.5))
+                    } label: {
+                        HStack {
+                            Text("\(pct)%")
+                            Spacer()
+                            Text(unit.format(base * Double(pct) / 100)).monospacedDigit()
+                            Image(systemName: "circle.grid.cross").foregroundStyle(.secondary)
+                        }
                     }
+                    .foregroundStyle(.primary)
                 }
             } header: {
                 Text("Percentages")
             } footer: {
-                Text("Based on your best estimated 1RM.")
+                Text("Based on your best estimated 1RM. Tap a row for plates.")
             }
 
             Section("All entries") {
@@ -105,6 +112,7 @@ struct LiftDetailView: View {
             Button { addingLift = true } label: { Image(systemName: "plus") }
         }
         .sheet(isPresented: $addingLift) { AddLiftView(presetName: title) }
+        .sheet(item: $plateTarget) { PlateCalculatorView(target: $0.weight) }
     }
 }
 
