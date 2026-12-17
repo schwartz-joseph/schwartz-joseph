@@ -10,8 +10,7 @@ settings:
     CODE_SIGN_STYLE: Automatic
     MARKETING_VERSION: "1.0"
     CURRENT_PROJECT_VERSION: "1"
-    # Put your Team ID here (Xcode → Settings → Accounts) so you don't have to re-pick it after each xcodegen.
-    DEVELOPMENT_TEAM: ""
+    DEVELOPMENT_TEAM: 99AC5F87VU
 targets:
   WODLog:
     type: application
