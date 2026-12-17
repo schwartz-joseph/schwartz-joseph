@@ -75,6 +75,7 @@ final class WorkoutLog {
     var repsPerRound: Int?
     var scoreText: String = ""
     var isRx: Bool = true
+    var scaledNotes: String = ""
     var notes: String = ""
 
     @Relationship(deleteRule: .cascade, inverse: \LiftEntry.workout)

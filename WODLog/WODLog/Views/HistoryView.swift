@@ -15,6 +15,7 @@ struct HistoryView: View {
                 || $0.wodText.localizedCaseInsensitiveContains(search)
                 || ($0.benchmarkName ?? "").localizedCaseInsensitiveContains(search)
                 || $0.notes.localizedCaseInsensitiveContains(search)
+                || $0.scaledNotes.localizedCaseInsensitiveContains(search)
         }
     }
 
@@ -70,6 +71,9 @@ struct WorkoutRow: View {
                         .map { "\($0.liftName) \($0.reps)×\(unit.format($0.weightLb))" }
                         .joined(separator: " · "))
                     .font(.caption).foregroundStyle(.secondary)
+            }
+            if !log.isRx && !log.scaledNotes.isEmpty {
+                Text("Scaled: \(log.scaledNotes)").font(.caption).foregroundStyle(.secondary).lineLimit(2)
             }
             if !log.notes.isEmpty {
                 Text(log.notes).font(.caption).foregroundStyle(.secondary).lineLimit(2)

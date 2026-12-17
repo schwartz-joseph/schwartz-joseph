@@ -33,6 +33,7 @@ struct LogWorkoutView: View {
     @State private var scoreText = ""
     @State private var repsPerRound: Int?
     @State private var isRx = true
+    @State private var scaledNotes = ""
     @State private var notes = ""
     @State private var primaryLift = LiftDraft()
     @State private var extraLifts: [LiftDraft] = []
@@ -122,7 +123,11 @@ struct LogWorkoutView: View {
                 TextField("Score", text: $scoreText)
             }
 
-            Toggle("Rx", isOn: $isRx)
+            Toggle("Rx", isOn: $isRx.animation())
+            if !isRx {
+                TextField("How did you scale? (e.g. 35 lb KB, ring rows, banded pull-ups)", text: $scaledNotes, axis: .vertical)
+                    .lineLimit(2...6)
+            }
         } header: {
             Text("Score")
         } footer: {
@@ -205,6 +210,7 @@ struct LogWorkoutView: View {
             scoreText = log.scoreText
             repsPerRound = log.repsPerRound
             isRx = log.isRx
+            scaledNotes = log.scaledNotes
             notes = log.notes
             var drafts = log.lifts.sorted { $0.date < $1.date }.map {
                 LiftDraft(name: $0.liftName, reps: $0.reps, weight: unit.fromLb($0.weightLb))
@@ -239,6 +245,7 @@ struct LogWorkoutView: View {
         log.benchmarkName = bench.isEmpty ? nil : bench
         log.scoreType = scoreType
         log.isRx = isRx
+        log.scaledNotes = isRx ? "" : scaledNotes.trimmingCharacters(in: .whitespacesAndNewlines)
         log.notes = notes
         log.repsPerRound = repsPerRound
         log.timeSeconds = nil; log.rounds = nil; log.reps = nil; log.loadLb = nil; log.scoreText = ""

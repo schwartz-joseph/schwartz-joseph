@@ -114,14 +114,14 @@ enum Records {
         let df = ISO8601DateFormatter()
         df.formatOptions = [.withFullDate]
         let w = "weight_\(unit.rawValue)"
-        var rows = [["type", "date", "title", "named_workout", "score_type", "score", "rx", "lift", "reps", w, "notes"]]
+        var rows = [["type", "date", "title", "named_workout", "score_type", "score", "rx", "scaling", "lift", "reps", w, "notes"]]
         for log in logs.sorted(by: { $0.date < $1.date }) {
             rows.append(["workout", df.string(from: log.date), log.title, log.benchmarkName ?? "",
-                         log.scoreType.label, log.scoreDescription(unit), log.isRx ? "Rx" : "Scaled", "", "", "", log.notes])
+                         log.scoreType.label, log.scoreDescription(unit), log.isRx ? "Rx" : "Scaled", log.scaledNotes, "", "", "", log.notes])
         }
         for lift in lifts.sorted(by: { $0.date < $1.date }) {
             let weight = (unit.fromLb(lift.weightLb) * 10).rounded() / 10
-            rows.append(["lift", df.string(from: lift.date), lift.workout?.title ?? "", "", "", "", "",
+            rows.append(["lift", df.string(from: lift.date), lift.workout?.title ?? "", "", "", "", "", "",
                          lift.liftName, String(lift.reps), String(weight), lift.notes])
         }
         return rows.map { $0.map(escape).joined(separator: ",") }.joined(separator: "\n") + "\n"
