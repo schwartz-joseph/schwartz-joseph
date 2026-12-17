@@ -44,6 +44,7 @@ struct LogWorkoutView: View {
     @State private var extraLifts: [LiftDraft] = []
     @State private var prMessages: [String] = []
     @State private var showPRAlert = false
+    @State private var plateRowID: UUID?
 
     var body: some View {
         NavigationStack {
@@ -83,6 +84,9 @@ struct LogWorkoutView: View {
                 ToolbarItem(placement: .confirmationAction) { Button("Save", action: save).bold() }
             }
             .onAppear(perform: setup)
+            .sheet(isPresented: Binding(get: { plateRowID != nil }, set: { if !$0 { plateRowID = nil } })) {
+                PlateCounterView(onUse: { total in setWeight(total, for: plateRowID) })
+            }
             .alert("🎉 New PR!", isPresented: $showPRAlert) {
                 Button("Let's go") { dismiss(); onSaved?() }
             } message: {
@@ -241,6 +245,22 @@ struct LogWorkoutView: View {
                 .frame(width: 64)
                 .multilineTextAlignment(.trailing)
             Text(unit.rawValue).foregroundStyle(.secondary)
+            Button {
+                plateRowID = row.wrappedValue.id
+            } label: {
+                Image(systemName: "circle.grid.cross")
+            }
+            .buttonStyle(.borderless)
+        }
+    }
+
+    /// Fills a lift row's weight from the plate counter.
+    private func setWeight(_ weight: Double, for id: UUID?) {
+        guard let id else { return }
+        if primaryLift.id == id {
+            primaryLift.weight = weight
+        } else if let i = extraLifts.firstIndex(where: { $0.id == id }) {
+            extraLifts[i].weight = weight
         }
     }
 

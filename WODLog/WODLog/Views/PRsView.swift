@@ -141,6 +141,7 @@ struct AddLiftView: View {
     @State private var date = Date()
     @State private var notes = ""
     @State private var prMessage: String?
+    @State private var showPlateCounter = false
 
     var body: some View {
         NavigationStack {
@@ -159,6 +160,12 @@ struct AddLiftView: View {
                             .keyboardType(.decimalPad)
                             .multilineTextAlignment(.trailing)
                         Text(unit.rawValue).foregroundStyle(.secondary)
+                        Button {
+                            showPlateCounter = true
+                        } label: {
+                            Image(systemName: "circle.grid.cross")
+                        }
+                        .buttonStyle(.borderless)
                     }
                     DatePicker("Date", selection: $date, displayedComponents: .date)
                 }
@@ -175,6 +182,9 @@ struct AddLiftView: View {
                 }
             }
             .onAppear { if name.isEmpty { name = presetName } }
+            .sheet(isPresented: $showPlateCounter) {
+                PlateCounterView(onUse: { weight = $0 })
+            }
             .alert("🎉 New PR!", isPresented: Binding(get: { prMessage != nil }, set: { if !$0 { prMessage = nil } })) {
                 Button("Let's go") { dismiss() }
             } message: {

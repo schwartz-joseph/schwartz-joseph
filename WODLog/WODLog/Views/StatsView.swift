@@ -17,6 +17,7 @@ struct StatsView: View {
     @State private var showImporter = false
     @State private var restoreMessage: String?
     @State private var showPlates = false
+    @State private var showPlateCounter = false
 
     var body: some View {
         let dates = Records.activityDates(logs: logs, lifts: lifts)
@@ -91,7 +92,12 @@ struct StatsView: View {
                     Button {
                         showPlates = true
                     } label: {
-                        Label("Plate calculator", systemImage: "circle.grid.cross")
+                        Label("Plate calculator (weight → plates)", systemImage: "circle.grid.cross")
+                    }
+                    Button {
+                        showPlateCounter = true
+                    } label: {
+                        Label("Plate counter (plates → weight)", systemImage: "plus.forwardslash.minus")
                     }
                 }
 
@@ -178,6 +184,7 @@ struct StatsView: View {
             } message: {
                 Text(restoreMessage ?? "")
             }
+            .sheet(isPresented: $showPlateCounter) { PlateCounterView() }
             .sheet(isPresented: $showPlates) {
                 PlateCalculatorView(target: unit == .lb ? 135 : 60)
             }
