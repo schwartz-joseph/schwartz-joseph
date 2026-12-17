@@ -280,6 +280,10 @@ struct LogWorkoutView: View {
             context.insert(entry)
             pending.append(entry)
         }
+        log.keywords = WODAnalyzer.keywords(
+            benchmark: log.benchmarkName,
+            text: wodText,
+            lifts: drafts.filter { $0.weight != nil }.map(\.name))
         try? context.save()
 
         if messages.isEmpty {

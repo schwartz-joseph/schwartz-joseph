@@ -26,6 +26,98 @@ enum WODAnalyzer {
         "Bench Press", "Thruster", "Weighted Pull-up",
     ]
 
+    /// Canonical movement name -> phrases that mean it. Lifts from `knownLifts` are added automatically.
+    static let movementAliases: [String: [String]] = [
+        "Run": ["run", "running"],
+        "Row": ["row", "rowing", "row erg"],
+        "Bike": ["bike", "assault bike", "echo bike", "air bike", "bike erg"],
+        "Ski Erg": ["ski erg", "ski"],
+        "Box Jump": ["box jump"],
+        "Box Jump Over": ["box jump over", "box jump overs"],
+        "Box Step-up": ["box step up", "step up"],
+        "Wall Ball": ["wall ball", "wall ball shot", "wallball"],
+        "Burpee": ["burpee"],
+        "Bar-Facing Burpee": ["bar facing burpee"],
+        "Burpee Box Jump Over": ["burpee box jump over"],
+        "Double-Under": ["double under", "dubs"],
+        "Single-Under": ["single under"],
+        "Air Squat": ["air squat"],
+        "Pistol": ["pistol", "pistol squat"],
+        "Lunge": ["lunge", "walking lunge"],
+        "Overhead Lunge": ["overhead lunge", "overhead walking lunge"],
+        "Pull-up": ["pull up", "kipping pull up", "butterfly pull up"],
+        "Strict Pull-up": ["strict pull up"],
+        "Chest-to-Bar": ["chest to bar", "chest to bar pull up", "c2b"],
+        "Muscle-up": ["muscle up"],
+        "Bar Muscle-up": ["bar muscle up"],
+        "Ring Muscle-up": ["ring muscle up"],
+        "Toes-to-Bar": ["toes to bar", "t2b"],
+        "Knees-to-Elbow": ["knees to elbow"],
+        "Handstand Push-up": ["handstand push up", "hspu", "deficit handstand push up", "strict handstand push up"],
+        "Handstand Walk": ["handstand walk"],
+        "Wall Walk": ["wall walk"],
+        "Push-up": ["push up", "hand release push up"],
+        "Ring Dip": ["ring dip"],
+        "Dip": ["dip", "bar dip"],
+        "Ring Row": ["ring row"],
+        "Sit-up": ["sit up", "abmat sit up"],
+        "GHD Sit-up": ["ghd sit up", "ghd"],
+        "Rope Climb": ["rope climb", "legless rope climb"],
+        "Kettlebell Swing": ["kettlebell swing", "kb swing", "american swing", "russian swing"],
+        "Goblet Squat": ["goblet squat"],
+        "Dumbbell Snatch": ["dumbbell snatch", "db snatch"],
+        "Dumbbell Clean": ["dumbbell clean", "db clean"],
+        "Devil Press": ["devil press"],
+        "Turkish Get-up": ["turkish get up"],
+        "Farmer Carry": ["farmer carry", "farmers carry", "farmer's carry"],
+        "Sled Push": ["sled push"],
+        "Plank": ["plank"],
+        "Jump Rope": ["jump rope"],
+    ]
+
+    /// (phrase, canonical name), longest phrase first so "ring row" wins over "row".
+    private static let movementPhrases: [(String, String)] = {
+        var pairs = movementAliases.flatMap { name, phrases in phrases.map { ($0, name) } }
+        pairs += knownLifts.map { ($0.lowercased(), $0) }
+        return pairs
+            .map { (normalize($0.0), $0.1) }
+            .sorted { $0.0.count > $1.0.count }
+    }()
+
+    private static func normalize(_ s: String) -> String {
+        s.lowercased()
+            .replacingOccurrences(of: "&", with: " and ")
+            .replacingOccurrences(of: #"[-_/’']"#, with: " ", options: .regularExpression)
+            .replacingOccurrences(of: #"\s+"#, with: " ", options: .regularExpression)
+    }
+
+    /// Movement and lift names found in a workout description, in the order they appear.
+    static func movements(in text: String) -> [String] {
+        // ASCII-only so blanking out matches never shifts later positions.
+        var haystack = String(String.UnicodeScalarView((" " + normalize(text) + " ").unicodeScalars.map { $0.isASCII ? $0 : " " }))
+        var found: [(Int, String)] = []
+        for (phrase, name) in movementPhrases {
+            let pattern = "\\b" + NSRegularExpression.escapedPattern(for: phrase).replacingOccurrences(of: " ", with: "\\s+") + "(?:e?s)?\\b"
+            for m in Pattern.allMatches(pattern, in: haystack).reversed() {
+                found.append((haystack.distance(from: haystack.startIndex, to: m.range.lowerBound), name))
+                // Blank out the match so shorter phrases ("row") don't also match "ring row".
+                haystack.replaceSubrange(m.range, with: String(repeating: "#", count: haystack[m.range].count))
+            }
+        }
+        var seen = Set<String>()
+        return found.sorted { $0.0 < $1.0 }.map(\.1).filter { seen.insert($0.lowercased()).inserted }
+    }
+
+    /// Keywords stored with a log: named workout, movements from the description, and logged lifts.
+    static func keywords(benchmark: String?, text: String, lifts: [String]) -> [String] {
+        var all: [String] = []
+        if let b = benchmark?.trimmingCharacters(in: .whitespaces), !b.isEmpty { all.append(b) }
+        all += movements(in: text)
+        all += lifts.map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        var seen = Set<String>()
+        return all.filter { seen.insert($0.lowercased()).inserted }
+    }
+
     static func analyze(_ text: String) -> WODAnalysis {
         var a = WODAnalysis()
         let lower = text.lowercased()

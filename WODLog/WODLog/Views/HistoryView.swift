@@ -8,15 +8,38 @@ struct HistoryView: View {
     @State private var editing: WorkoutLog?
     @State private var search = ""
 
-    private var filtered: [WorkoutLog] {
-        guard !search.isEmpty else { return logs }
-        return logs.filter {
-            $0.title.localizedCaseInsensitiveContains(search)
-                || $0.wodText.localizedCaseInsensitiveContains(search)
-                || ($0.benchmarkName ?? "").localizedCaseInsensitiveContains(search)
-                || $0.notes.localizedCaseInsensitiveContains(search)
-                || $0.scaledNotes.localizedCaseInsensitiveContains(search)
+    /// Keywords across all logs, most used first.
+    private var allKeywords: [String] {
+        var counts: [String: (name: String, count: Int)] = [:]
+        for k in logs.flatMap(\.keywords) {
+            counts[k.lowercased(), default: (k, 0)].count += 1
         }
+        return counts.values.sorted { $0.count != $1.count ? $0.count > $1.count : $0.name < $1.name }.map(\.name)
+    }
+
+    private var filtered: [WorkoutLog] {
+        let q = search.trimmingCharacters(in: .whitespaces)
+        guard !q.isEmpty else { return logs }
+        // An exact keyword (e.g. tapped chip "Row") matches by keyword only, so "Ring Row" workouts don't show up.
+        if allKeywords.contains(where: { $0.caseInsensitiveCompare(q) == .orderedSame }) {
+            return logs.filter { $0.keywords.contains { $0.caseInsensitiveCompare(q) == .orderedSame } }
+        }
+        return logs.filter {
+            $0.title.localizedCaseInsensitiveContains(q)
+                || $0.wodText.localizedCaseInsensitiveContains(q)
+                || ($0.benchmarkName ?? "").localizedCaseInsensitiveContains(q)
+                || $0.notes.localizedCaseInsensitiveContains(q)
+                || $0.scaledNotes.localizedCaseInsensitiveContains(q)
+                || $0.keywords.contains { $0.localizedCaseInsensitiveContains(q) }
+                || (q.caseInsensitiveCompare("rx") == .orderedSame && $0.isRx)
+                || (q.caseInsensitiveCompare("scaled") == .orderedSame && !$0.isRx)
+        }
+    }
+
+    private var suggestions: [String] {
+        let q = search.trimmingCharacters(in: .whitespaces)
+        let matches = q.isEmpty ? allKeywords : allKeywords.filter { $0.localizedCaseInsensitiveContains(q) }
+        return Array(matches.prefix(8))
     }
 
     var body: some View {
@@ -27,6 +50,14 @@ struct HistoryView: View {
                                            description: Text("Log today's WOD from the WOD tab."))
                 } else {
                     List {
+                        if !allKeywords.isEmpty {
+                            keywordChips
+                                .listRowInsets(EdgeInsets())
+                                .listRowBackground(Color.clear)
+                        }
+                        if filtered.isEmpty {
+                            Text("No workouts match “\(search)”.").foregroundStyle(.secondary)
+                        }
                         ForEach(filtered) { log in
                             Button { editing = log } label: { WorkoutRow(log: log, unit: unit) }
                                 .buttonStyle(.plain)
@@ -37,11 +68,49 @@ struct HistoryView: View {
                             try? context.save()
                         }
                     }
-                    .searchable(text: $search, prompt: "Search workouts, movements, notes")
+                    .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always),
+                                prompt: "Search workouts, movements, notes")
+                    .searchSuggestions {
+                        ForEach(suggestions, id: \.self) { k in
+                            Label(k, systemImage: "tag").searchCompletion(k)
+                        }
+                    }
                 }
             }
             .navigationTitle("History")
             .sheet(item: $editing) { log in LogWorkoutView(wod: nil, existing: log) }
+            .task {
+                // Workouts logged before keywords existed get them now.
+                var changed = false
+                for log in logs where log.keywords.isEmpty {
+                    log.refreshKeywords()
+                    changed = changed || !log.keywords.isEmpty
+                }
+                if changed { try? context.save() }
+            }
+        }
+    }
+
+    private var keywordChips: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(Array(allKeywords.prefix(15)), id: \.self) { k in
+                    let selected = k.caseInsensitiveCompare(search) == .orderedSame
+                    Button {
+                        search = selected ? "" : k
+                    } label: {
+                        Text(k)
+                            .font(.subheadline)
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 6)
+                            .background(selected ? Color.accentColor : Color.secondary.opacity(0.15), in: Capsule())
+                            .foregroundStyle(selected ? Color.white : Color.primary)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(.horizontal)
+            .padding(.vertical, 6)
         }
     }
 }
@@ -71,6 +140,12 @@ struct WorkoutRow: View {
                         .map { "\($0.liftName) \($0.reps)×\(unit.format($0.weightLb))" }
                         .joined(separator: " · "))
                     .font(.caption).foregroundStyle(.secondary)
+            }
+            if !log.keywords.isEmpty {
+                Text(log.keywords.joined(separator: " · "))
+                    .font(.caption)
+                    .foregroundStyle(.tint)
+                    .lineLimit(1)
             }
             if !log.isRx && !log.scaledNotes.isEmpty {
                 Text("Scaled: \(log.scaledNotes)").font(.caption).foregroundStyle(.secondary).lineLimit(2)

@@ -76,6 +76,7 @@ final class WorkoutLog {
     var scoreText: String = ""
     var isRx: Bool = true
     var scaledNotes: String = ""
+    var keywords: [String] = []
     var notes: String = ""
 
     @Relationship(deleteRule: .cascade, inverse: \LiftEntry.workout)
@@ -86,6 +87,10 @@ final class WorkoutLog {
     var scoreType: ScoreType {
         get { ScoreType(rawValue: scoreTypeRaw) ?? .other }
         set { scoreTypeRaw = newValue.rawValue }
+    }
+
+    func refreshKeywords() {
+        keywords = WODAnalyzer.keywords(benchmark: benchmarkName, text: wodText, lifts: lifts.map(\.liftName))
     }
 
     var benchmarkKey: String? {
