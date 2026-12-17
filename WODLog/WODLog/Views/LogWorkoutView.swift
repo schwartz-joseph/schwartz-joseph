@@ -332,10 +332,13 @@ struct LogWorkoutView: View {
         if let p = prefill {
             durationSeconds = p.durationSeconds
             healthSavedByWatch = p.healthSaved
-            if p.scoreType != .other || scoreType == .other { scoreType = p.scoreType }
+            if p.scoreType != .other || scoreType == .other || p.scoreText != nil { scoreType = p.scoreType }
             if let t = p.seconds { minutes = t / 60; seconds = t % 60 }
             if p.rounds != nil { rounds = p.rounds }
             if p.reps != nil { reps = p.reps }
+            if let t = p.scoreText { scoreText = t }
+            if let l = p.load { primaryLift.weight = l }
+            if let n = p.notes, !n.isEmpty { notes = notes.isEmpty ? n : notes + "\n" + n }
         }
     }
 

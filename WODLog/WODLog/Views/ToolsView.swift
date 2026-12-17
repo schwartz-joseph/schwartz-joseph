@@ -7,6 +7,8 @@ struct ToolsView: View {
 
     @State private var timerWOD: CachedWOD?
     @State private var showTimer = false
+    @State private var showChipCounter = false
+    @State private var showScoreRecorder = false
     @State private var showPlateCalculator = false
     @State private var showPlateCounter = false
 
@@ -35,6 +37,19 @@ struct ToolsView: View {
                 }
 
                 Section {
+                    Button { showChipCounter = true } label: {
+                        ToolRow(title: "Chip counter", subtitle: "Tap to drop a chip for each round, with splits",
+                                systemImage: "circle.circle.fill", color: .green)
+                    }
+                    Button { showScoreRecorder = true } label: {
+                        ToolRow(title: "Score recorder", subtitle: "Score each round, then total, average, best or worst",
+                                systemImage: "list.number", color: .green)
+                    }
+                } header: {
+                    Text("Scoring")
+                }
+
+                Section {
                     Button { showPlateCalculator = true } label: {
                         ToolRow(title: "Plate calculator", subtitle: "Enter a weight, see the plates to load",
                                 systemImage: "circle.grid.cross", color: .blue)
@@ -50,6 +65,8 @@ struct ToolsView: View {
             .navigationTitle("Tools")
             .fullScreenCover(item: $timerWOD) { TimerView(wod: $0) }
             .fullScreenCover(isPresented: $showTimer) { TimerView(wod: nil) }
+            .fullScreenCover(isPresented: $showChipCounter) { ChipCounterView(wod: todaysWOD) }
+            .sheet(isPresented: $showScoreRecorder) { ScoreRecorderView(wod: todaysWOD) }
             .sheet(isPresented: $showPlateCalculator) { PlateCalculatorView(target: unit == .lb ? 135 : 60) }
             .sheet(isPresented: $showPlateCounter) { PlateCounterView() }
         }
