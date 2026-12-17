@@ -15,7 +15,6 @@ struct TodayView: View {
     @State private var loggingWOD: CachedWOD?
     @State private var showManualLog = false
     @State private var timerWOD: CachedWOD?
-    @State private var showFreeTimer = false
 
     var body: some View {
         NavigationStack {
@@ -86,9 +85,6 @@ struct TodayView: View {
                     }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button { showFreeTimer = true } label: { Label("Timer", systemImage: "stopwatch") }
-                }
-                ToolbarItem(placement: .topBarTrailing) {
                     Button { showManualLog = true } label: { Label("Log other workout", systemImage: "plus") }
                 }
             }
@@ -101,7 +97,6 @@ struct TodayView: View {
             .sheet(item: $loggingWOD) { wod in LogWorkoutView(wod: wod) }
             .sheet(isPresented: $showManualLog) { LogWorkoutView(wod: nil) }
             .fullScreenCover(item: $timerWOD) { TimerView(wod: $0) }
-            .fullScreenCover(isPresented: $showFreeTimer) { TimerView(wod: nil) }
         }
     }
 

@@ -26,6 +26,8 @@ struct RootView: View {
                 .tabItem { Label("PRs", systemImage: "trophy") }
             StatsView()
                 .tabItem { Label("Progress", systemImage: "chart.xyaxis.line") }
+            ToolsView()
+                .tabItem { Label("Tools", systemImage: "wrench.and.screwdriver") }
         }
     }
 }

@@ -24,11 +24,12 @@ Needs iOS 17 or later and Xcode 15 or later.
 ## What it does
 
 - **WOD tab:** today's WOD from the gym feed, cached for offline use. Swipe for other days. **Log It** pre-fills the score type, named workout and lift. **Your history** shows past results for the same named workout or lifts, with percentage targets; tap a target for the plates to load.
+- **Tools tab:** timer, plate calculator (weight → plates) and plate counter (plates → weight).
 - **Timer:** For Time (with optional cap), AMRAP and EMOM, set up from the WOD text. 10-second countdown, beeps and haptics, a big tap-to-count rounds button with split times, and **Log It** fills in your score.
 - **Log form:** Rx/Scaled with scaling notes, lifts, effort rating (RPE 1–10) and notes.
 - **History:** always-visible search, keyword chips (movements, lifts, named workouts) and search suggestions. Tap a workout to edit or share it.
 - **PRs:** lifts (1/3/5RM, estimated 1RM), named workouts (best Rx and Scaled) and skills (max unbroken reps, row/run times, holds). New PRs are celebrated.
-- **Progress:** sessions, weekly streak, weekly charts for sessions and effort, lift trends, plate calculator, Apple Health, backup and restore, CSV export and lb/kg.
+- **Progress:** sessions, weekly streak, weekly charts for sessions and effort, lift trends, Apple Health, backup and restore, CSV export and lb/kg.
 - **Share:** a 1080×1350 image card of any logged workout.
 - **Widget:** today's WOD on the Home Screen or Lock Screen. Long-press the Home Screen → **+** (or **Edit** → **Add Widget**) → **WOD Log**.
 
