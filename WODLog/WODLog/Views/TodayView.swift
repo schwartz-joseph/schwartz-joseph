@@ -6,6 +6,8 @@ struct TodayView: View {
     @Environment(\.modelContext) private var context
     @Query(sort: \CachedWOD.date, order: .reverse) private var wods: [CachedWOD]
     @Query private var logs: [WorkoutLog]
+    @ObservedObject private var watch = PhoneSession.shared
+    @State private var watchLog: WatchResult?
 
     @State private var selection: String?
     @State private var loading = false
@@ -44,6 +46,37 @@ struct TodayView: View {
                     .tabViewStyle(.page(indexDisplayMode: .never))
                 }
             }
+            .safeAreaInset(edge: .top) {
+                if !watch.pending.isEmpty {
+                    VStack(spacing: 8) {
+                        ForEach(watch.pending) { r in
+                            HStack(spacing: 10) {
+                                Image(systemName: "applewatch").font(.title2)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text("From your watch · \(r.date.formatted(date: .omitted, time: .shortened))")
+                                        .font(.caption).foregroundStyle(.secondary)
+                                    Text(r.summary).font(.subheadline.bold())
+                                }
+                                Spacer()
+                                Button("Log It") { watchLog = r }
+                                    .buttonStyle(.borderedProminent)
+                                Button { watch.remove(r) } label: { Image(systemName: "xmark") }
+                                    .buttonStyle(.borderless)
+                                    .foregroundStyle(.secondary)
+                            }
+                            .padding(10)
+                            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
+                        }
+                    }
+                    .padding(.horizontal)
+                    .padding(.top, 4)
+                }
+            }
+            .sheet(item: $watchLog) { r in
+                LogWorkoutView(wod: wods.first { Calendar.current.isDate($0.date, inSameDayAs: r.date) },
+                               prefill: r.timerResult,
+                               onSaved: { watch.remove(r) })
+            }
             .navigationTitle("850 CrossFit")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -61,7 +94,9 @@ struct TodayView: View {
             }
             .task {
                 if selection == nil { selection = Self.defaultSelection(wods.map { (guid: $0.guid, date: $0.date) }) }
+                sendTodayToWatch()
                 await refresh()
+                sendTodayToWatch()
             }
             .sheet(item: $loggingWOD) { wod in LogWorkoutView(wod: wod) }
             .sheet(isPresented: $showManualLog) { LogWorkoutView(wod: nil) }
@@ -96,6 +131,12 @@ struct TodayView: View {
         } catch {
             errorText = error.localizedDescription
         }
+    }
+
+    private func sendTodayToWatch() {
+        guard let guid = Self.defaultSelection(wods.map { (guid: $0.guid, date: $0.date) }),
+              let wod = wods.first(where: { $0.guid == guid }) else { return }
+        PhoneSession.shared.sendWOD(wod)
     }
 
     /// Today's WOD if posted, otherwise the most recent one at or before today, otherwise the newest.

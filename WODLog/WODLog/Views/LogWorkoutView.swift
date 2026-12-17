@@ -39,6 +39,7 @@ struct LogWorkoutView: View {
     @State private var notes = ""
     @State private var effort: Int?
     @State private var durationSeconds: Int?
+    @State private var healthSavedByWatch = false
     @State private var primaryLift = LiftDraft()
     @State private var extraLifts: [LiftDraft] = []
     @State private var prMessages: [String] = []
@@ -310,6 +311,7 @@ struct LogWorkoutView: View {
 
         if let p = prefill {
             durationSeconds = p.durationSeconds
+            healthSavedByWatch = p.healthSaved
             if p.scoreType != .other || scoreType == .other { scoreType = p.scoreType }
             if let t = p.seconds { minutes = t / 60; seconds = t % 60 }
             if p.rounds != nil { rounds = p.rounds }
@@ -372,6 +374,10 @@ struct LogWorkoutView: View {
             text: wodText,
             lifts: drafts.filter { $0.weight != nil }.map(\.name))
         try? context.save()
+        if healthSavedByWatch, log.healthWorkoutID == nil {
+            log.healthWorkoutID = "watch"
+            try? context.save()
+        }
         HealthSync.saveIfEnabled(log)
 
         if messages.isEmpty {

@@ -16,6 +16,7 @@ struct TimerResult {
     var rounds: Int?
     var reps: Int?
     var durationSeconds: Int
+    var healthSaved = false   // the watch already saved this workout to Health
 }
 
 struct TimerView: View {

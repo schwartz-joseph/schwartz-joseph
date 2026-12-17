@@ -3,6 +3,7 @@ options:
   bundleIdPrefix: com.schwartzjoseph
   deploymentTarget:
     iOS: "17.0"
+    watchOS: "10.0"
 settings:
   base:
     SWIFT_VERSION: "5.0"
@@ -18,6 +19,11 @@ targets:
     sources: [WODLog]
     dependencies:
       - target: WODLogWidget
+      - target: WODLogWatch
+        embed: true
+        copy:
+          destination: productsDirectory
+          subpath: $(CONTENTS_FOLDER_PATH)/Watch
     entitlements:
       path: WODLog/WODLog.entitlements
       properties:
@@ -54,4 +60,34 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.schwartzjoseph.wodlog.widget
         TARGETED_DEVICE_FAMILY: "1"
+        SKIP_INSTALL: YES
+  WODLogWatch:
+    type: application
+    platform: watchOS
+    sources:
+      - WODLogWatch
+      - WODLog/Shared/WatchMessages.swift
+    entitlements:
+      path: WODLogWatch/WODLogWatch.entitlements
+      properties:
+        com.apple.developer.healthkit: true
+        com.apple.developer.healthkit.access: []
+    attributes:
+      SystemCapabilities:
+        com.apple.HealthKit:
+          enabled: 1
+    info:
+      path: WODLogWatch/Info.plist
+      properties:
+        CFBundleDisplayName: WOD Log
+        WKApplication: true
+        WKCompanionAppBundleIdentifier: com.schwartzjoseph.wodlog
+        WKBackgroundModes: [workout-processing]
+        NSHealthUpdateUsageDescription: WOD Log saves your timed workouts to Apple Health.
+        NSHealthShareUsageDescription: WOD Log shows your heart rate during a workout.
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.schwartzjoseph.wodlog.watchkitapp
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        TARGETED_DEVICE_FAMILY: "4"
         SKIP_INSTALL: YES

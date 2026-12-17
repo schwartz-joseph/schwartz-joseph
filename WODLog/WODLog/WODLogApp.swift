@@ -3,6 +3,10 @@ import SwiftData
 
 @main
 struct WODLogApp: App {
+    init() {
+        PhoneSession.shared.activate()
+    }
+
     var body: some Scene {
         WindowGroup {
             RootView()
